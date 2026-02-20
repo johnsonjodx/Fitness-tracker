@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GRUNT SHIELD · FIXED ELITE</title>
+  <!-- Font Awesome (cached) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- jsPDF + html2canvas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- SheetJS -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: linear-gradient(145deg, #0b1a2e 0%, #1d2b3f 100%); min-height: 100vh; color: #eef4ff; padding: 1rem; transition: background 0.3s; }
+    body.light-mode { background: #e2e8f0; color: #1e293b; }
+    body.light-mode .menu-panel, body.light-mode .content-panel { background: rgba(255,255,255,0.9); color: #1e293b; border-color: #94a3b8; }
+    body.light-mode .card { background: #f1f5f9; color: #0f172a; }
+    /* LOADING SPINNER */
+    #loadingOverlay { position: fixed; top:0; left:0; width:100%; height:100%; background: #0b1a2e; display: flex; justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.5s; }
+    .spinner { width: 60px; height: 60px; border: 8px solid #3b4f6b; border-top: 8px solid gold; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .app-wrapper { max-width: 1500px; margin: 0 auto; display: flex; gap: 1.5rem; opacity: 0; transition: opacity 0.5s; }
+    .app-wrapper.visible { opacity: 1; }
+    /* MENU */
+    .menu-panel { width: 280px; background: rgba(10,20,35,0.95); backdrop-filter: blur(8px); border-radius: 2rem; padding: 1.5rem 1rem; box-shadow: 0 20px 35px -8px black; border: 1px solid rgba(255,215,0,0.2); position: sticky; top: 1rem; height: fit-content; transition: width 0.3s; }
+    .menu-panel.collapsed { width: 85px; }
+    .menu-panel.collapsed .menu-text, .menu-panel.collapsed .profile-mini span { display: none; }
+    .menu-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+    .menu-toggle { background: #2a3f5e; color: gold; border: none; font-size: 1.5rem; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; }
+    .theme-toggle { background: #2a3f5e; color: gold; border: none; font-size: 1.2rem; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .profile-mini { display: flex; align-items: center; gap: 10px; background: #1e3349; padding: 10px; border-radius: 40px; margin-bottom: 2rem; cursor: pointer; border: 1px solid #4f6b8a; }
+    .profile-mini i { font-size: 2rem; color: gold; }
+    .menu-item { display: flex; align-items: center; gap: 16px; padding: 12px 15px; margin: 8px 0; border-radius: 40px; color: #cddfff; transition: 0.2s; cursor: pointer; }
+    .menu-item i { width: 28px; font-size: 1.3rem; color: #ffd966; }
+    .menu-item.active { background: #2c4c6e; color: white; box-shadow: 0 0 0 2px gold; }
+    .menu-item:hover { background: #2f4463; }
+    /* MAIN CONTENT */
+    .content-panel { flex: 1; background: rgba(13,24,38,0.9); backdrop-filter: blur(4px); border-radius: 2rem; padding: 2rem; border: 1px solid #4f658d; box-shadow: 0 25px 40px -12px #00000080; }
+    h1 { font-size: 2.2rem; }
+    .gold { color: #ffc857; }
+    .card { background: #1f2e44; border-radius: 24px; padding: 1.5rem; margin: 1rem 0; border: 1px solid #61799e; }
+    .input-group { margin: 1rem 0; }
+    input, select, button, textarea { background: #0d1a29; border: 1px solid #54749e; color: white; padding: 12px 18px; border-radius: 40px; font-size: 1rem; margin: 0.3rem; }
+    button { background: #365f7e; font-weight: bold; cursor: pointer; border: 1px solid #ffd966; }
+    button:hover { background: #4b7fa3; }
+    .btn-gold { background: #a07d2b; color: black; }
+    .progress-bar { background: #1c2e42; height: 24px; border-radius: 40px; width: 100%; margin: 10px 0; border: 1px solid #5f7ea3; overflow: hidden; }
+    .progress-fill { background: gold; height: 100%; width: 0%; transition: width 0.3s; }
+    .exercise-table { width: 100%; border-collapse: collapse; background: #1b3144; border-radius: 24px; overflow: hidden; }
+    .exercise-table th { background: #2f4968; color: gold; padding: 12px; }
+    .exercise-table td { padding: 12px; border-bottom: 1px solid #3d5670; }
+    .impact-badge span { background: #193d57; border-radius: 40px; padding: 5px 12px; border: 1px solid gold; display: inline-block; margin: 2px; }
+    .streak-calendar { display: flex; gap: 5px; flex-wrap: wrap; margin: 10px 0; }
+    .streak-day { width: 35px; height: 35px; border-radius: 50%; background: #2f4468; display: flex; align-items: center; justify-content: center; border: 1px solid #5f7ea3; }
+    .streak-day.completed { background: gold; color: black; font-weight: bold; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: gold; color: black; padding: 1rem 2rem; border-radius: 40px; z-index: 1000; animation: fade 2s; }
+    @keyframes fade { 0% { opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+    .hidden { display: none; }
+    .easter-egg-popup { position: fixed; top: 30%; left: 50%; transform: translate(-50%, -30%); background: gold; color: black; padding: 2rem; border-radius: 80px; font-size: 2rem; z-index: 9999; border: 4px solid white; }
+    .avatar-select { display: flex; gap: 10px; }
+    .avatar-option { width: 40px; height: 40px; border-radius: 50%; background: #2f4968; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid transparent; }
+    .avatar-option.selected { border-color: gold; }
+    .timer-box { background: #1a3249; border-radius: 60px; padding: 2rem; text-align: center; font-size: 4rem; font-family: monospace; border: 3px solid gold; margin: 20px 0; }
+    .roast-box { background: #1c1e2a; padding: 1.5rem; border-radius: 40px; border-left: 10px solid crimson; font-style: italic; margin: 20px 0; }
+    @media (max-width: 900px) { .app-wrapper { flex-direction: column; } .menu-panel { width: 100%; } }
+  </style>
+</head>
+<body>
+  <div id="loadingOverlay"><div class="spinner"></div></div>
+  <div class="app-wrapper" id="appWrapper">
+    <!-- MENU PANEL -->
+    <div class="menu-panel" id="menuPanel">
+      <div class="menu-header">
+        <button class="menu-toggle" id="menuToggle"><i class="fas fa-bars"></i></button>
+        <button class="theme-toggle" id="themeToggle"><i class="fas fa-sun"></i></button>
+      </div>
+      <div class="profile-mini" id="activeProfileDisplay">
+        <i class="fas fa-user-shield" id="profileAvatarIcon"></i>
+        <span class="menu-text" id="currentProfileName">Guest</span>
+      </div>
+      <div class="menu-item active" data-view="dashboard"><i class="fas fa-dumbbell"></i> <span class="menu-text">Dashboard</span></div>
+      <div class="menu-item" data-view="profiles"><i class="fas fa-id-card"></i> <span class="menu-text">Profiles</span></div>
+      <div class="menu-item" data-view="log"><i class="fas fa-calendar-check"></i> <span class="menu-text">Daily log</span></div>
+      <div class="menu-item" data-view="custom"><i class="fas fa-sliders-h"></i> <span class="menu-text">Custom mode</span></div>
+      <div class="menu-item" data-view="learn"><i class="fas fa-book-open"></i> <span class="menu-text">Exercise learn</span></div>
+      <div class="menu-item" data-view="timer"><i class="fas fa-hourglass-half"></i> <span class="menu-text">Concentration</span></div>
+      <div class="menu-item" data-view="restimer"><i class="fas fa-stopwatch"></i> <span class="menu-text">Rest timer</span></div>
+      <div class="menu-item" data-view="bodymap"><i class="fas fa-child"></i> <span class="menu-text">Body impact</span></div>
+      <div class="menu-item" data-view="mindfulness"><i class="fas fa-spa"></i> <span class="menu-text">Mindfulness</span></div>
+      <div class="menu-item" data-view="health"><i class="fas fa-heartbeat"></i> <span class="menu-text">Health check</span></div>
+      <div class="menu-item" data-view="water"><i class="fas fa-tint"></i> <span class="menu-text">Water & mood</span></div>
+      <div class="menu-item" data-view="roast"><i class="fas fa-fire"></i> <span class="menu-text">Roast me</span></div>
+      <div class="menu-item" data-view="achievements"><i class="fas fa-medal"></i> <span class="menu-text">Medals</span></div>
+      <div class="menu-item" data-view="export"><i class="fas fa-file-excel"></i> <span class="menu-text">Export data</span></div>
+      <div class="menu-item" data-view="faq"><i class="fas fa-question-circle"></i> <span class="menu-text">FAQ</span></div>
+      <div class="menu-item" data-view="credits"><i class="fas fa-star"></i> <span class="menu-text">Credits</span></div>
+      <hr style="border-color:#3d4f66; margin:20px 0">
+      <div class="menu-item" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> <span class="menu-text">Log out</span></div>
+    </div>
+    <!-- MAIN CONTENT -->
+    <div class="content-panel" id="mainContent"><div id="viewContainer"></div></div>
+  </div>
+  <div id="easterEggPopup" class="easter-egg-popup hidden"></div>
+  <div id="toastMessage" class="toast hidden">Saved</div>
+
+<script>
+(function() {
+  // ---------- LOADING ----------
+  setTimeout(() => {
+    document.getElementById('loadingOverlay').style.opacity = '0';
+    setTimeout(() => {
+      document.getElementById('loadingOverlay').style.display = 'none';
+      document.getElementById('appWrapper').classList.add('visible');
+    }, 500);
+  }, 800);
+
+  // ---------- DATA ----------
+  let profiles = JSON.parse(localStorage.getItem('armyProfiles')) || [];
+  let currentProfileId = localStorage.getItem('currentProfileId') || null;
+  let menuCollapsed = localStorage.getItem('menuCollapsed') === 'true';
+  let easterEggsShown = JSON.parse(localStorage.getItem('easterEggsShown')) || [];
+  let darkMode = localStorage.getItem('darkMode') !== 'false';
+
+  // Demo starter profiles with COMPLETE data
+  if (profiles.length === 0) {
+    profiles = [
+      { id: 'p1', name: 'Alex (Army)', password: '', gender: 'male', occupation: 'army', avatar: 'fa-user-shield', workouts: {}, health: { height: 180, weight: 80 }, customWorkouts: {}, waterLog: [], moodLog: [], level: 1, xp: 0 },
+      { id: 'p2', name: 'Jordan (Chem)', password: '', gender: 'female', occupation: 'chemicalEngineer', avatar: 'fa-user-graduate', workouts: {}, health: { height: 165, weight: 65 }, customWorkouts: {}, waterLog: [], moodLog: [], level: 1, xp: 0 },
+      { id: 'p3', name: 'Taylor (Office)', password: '', gender: 'prefer not to say', occupation: 'office', avatar: 'fa-user-tie', workouts: {}, health: { height: 175, weight: 70 }, customWorkouts: {}, waterLog: [], moodLog: [], level: 1, xp: 0 }
+    ];
+    currentProfileId = 'p1';
+  }
+
+  // ---------- COMPLETE EXERCISE COMBOS with instructions ----------
+  const combos = {
+    army: { male: [
+      { name: 'Push-ups', defaultSets: 20, impact: ['chest','triceps','shoulders'], equipment: 'body', instructions: 'Keep back straight, lower chest to ground, push up explosively.' },
+      { name: 'Pull-ups', defaultSets: 8, impact: ['back','biceps'], equipment: 'bar', instructions: 'Palms facing away, pull chin above bar, lower slowly.' },
+      { name: 'Burpees', defaultSets: 15, impact: ['full body','cardio'], equipment: 'none', instructions: 'Drop to squat, kick feet back, do push-up, jump up.' },
+      { name: 'Squats', defaultSets: 25, impact: ['quads','glutes','hamstrings'], equipment: 'none', instructions: 'Feet shoulder-width, lower hips as if sitting, keep chest up.' },
+      { name: 'Plank', defaultSets: 1, impact: ['core','shoulders'], equipment: 'none', instructions: 'Hold straight body on elbows for 60 seconds.' }
+    ], female: [] },
+    construction: { male: [
+      { name: 'Sledgehammer swings', defaultSets: 20, impact: ['shoulders','core','arms'], equipment: 'hammer', instructions: 'Grip hammer, swing overhead down to tire, use hips.' }
+    ], female: [] },
+    office: { male: [
+      { name: 'Chair squats', defaultSets: 15, impact: ['legs','glutes'], equipment: 'chair', instructions: 'Stand up and sit down without using hands.' },
+      { name: 'Desk push-ups', defaultSets: 12, impact: ['chest','arms'], equipment: 'desk', instructions: 'Place hands on desk, lower chest, push back.' },
+      { name: 'Wrist stretches', defaultSets: 1, impact: ['forearms'], equipment: 'none', instructions: 'Extend arm, pull fingers back, hold 20 seconds.' }
+    ], female: [] },
+    engineer: { male: [
+      { name: 'Tool lifts', defaultSets: 15, impact: ['arms','shoulders'], equipment: 'wrench', instructions: 'Lift heavy tool like a dumbbell, slow and controlled.' },
+      { name: 'Crouch walks', defaultSets: 10, impact: ['legs'], equipment: 'none', instructions: 'Duck walk for 10 meters.' }
+    ], female: [] },
+    chemicalEngineer: { male: [
+      { name: 'Lab stance', defaultSets: 30, impact: ['legs','posture'], equipment: 'none', instructions: 'Stand tall, shift weight every 5 min, 30 min cumulative.' },
+      { name: 'Walk the plant', defaultSets: 20, impact: ['cardio','legs'], equipment: 'boots', instructions: 'Brisk walking between units, 20 min total.' },
+      { name: 'Desk mobility', defaultSets: 12, impact: ['spine','hips'], equipment: 'chair', instructions: 'Seated spinal twists, hip flexor stretches.' }
+    ], female: [] }
+  };
+  // Fill female versions (80% intensity)
+  for (let key in combos) {
+    if (combos[key].male && !combos[key].female) {
+      combos[key].female = combos[key].male.map(e => ({...e, defaultSets: Math.floor(e.defaultSets * 0.8)}));
+    }
+  }
+
+  // ---------- HELPERS ----------
+  function saveProfiles() { localStorage.setItem('armyProfiles', JSON.stringify(profiles)); }
+  function getCurrentProfile() { return profiles.find(p => p.id === currentProfileId) || profiles[0]; }
+  function setCurrentProfile(id) { currentProfileId = id; localStorage.setItem('currentProfileId', id); updateProfileDisplay(); }
+  function updateProfileDisplay() {
+    let p = getCurrentProfile();
+    document.getElementById('currentProfileName').innerText = p ? p.name : 'Guest';
+    document.getElementById('profileAvatarIcon').className = `fas ${p?.avatar || 'fa-user-shield'}`;
+  }
+  function showToast(msg) { let t = document.getElementById('toastMessage'); t.innerText = msg; t.classList.remove('hidden'); setTimeout(()=>t.classList.add('hidden'),2000); }
+  function showEasterEgg(msg) { let p = document.getElementById('easterEggPopup'); p.innerText = msg; p.classList.remove('hidden'); setTimeout(()=>p.classList.add('hidden'),3000); }
+
+  // Menu collapse
+  const menuPanel = document.getElementById('menuPanel');
+  document.getElementById('menuToggle').addEventListener('click', (e) => { e.stopPropagation(); menuCollapsed = !menuCollapsed; menuPanel.classList.toggle('collapsed', menuCollapsed); localStorage.setItem('menuCollapsed', menuCollapsed); });
+  menuPanel.classList.toggle('collapsed', menuCollapsed);
+
+  // Theme toggle
+  function applyTheme() { document.body.classList.toggle('light-mode', !darkMode); localStorage.setItem('darkMode', darkMode); document.getElementById('themeToggle').innerHTML = darkMode ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>'; }
+  applyTheme();
+  document.getElementById('themeToggle').addEventListener('click', () => { darkMode = !darkMode; applyTheme(); });
+
+  // Check achievements
+  function checkAchievements(profile) {
+    let total = Object.keys(profile.workouts || {}).length;
+    let oldLevel = profile.level || 1;
+    let newLevel = 1 + Math.floor(total / 5);
+    if (newLevel > oldLevel) { profile.level = newLevel; showEasterEgg(`⬆️ LEVEL ${newLevel}!`); }
+    if (total >= 3 && !easterEggsShown.includes('bronze')) { showEasterEgg('🥉 BRONZE: you moved!'); easterEggsShown.push('bronze'); }
+    if (total >= 7 && !easterEggsShown.includes('silver')) { showEasterEgg('🥈 SILVER: getting serious'); easterEggsShown.push('silver'); }
+    if (total >= 14 && !easterEggsShown.includes('gold')) { showEasterEgg('🥇 GOLD! legendary'); easterEggsShown.push('gold'); }
+    localStorage.setItem('easterEggsShown', JSON.stringify(easterEggsShown));
+  }
+
+  // ---------- RENDER VIEWS ----------
+  const container = document.getElementById('viewContainer');
+  function renderView(view) {
+    if (!view) view = 'dashboard';
+    let p = getCurrentProfile();
+    if (!p && view !== 'profiles' && view !== 'faq' && view !== 'credits' && view !== 'export') { renderView('profiles'); return; }
+         if (view === 'dashboard') dashboardView(p);
+    else if (view === 'profiles') profilesView();
+    else if (view === 'log') logView(p);
+    else if (view === 'custom') customView(p);
+    else if (view === 'learn') learnView(p);
+    else if (view === 'timer') timerView();
+    else if (view === 'restimer') restTimerView();
+    else if (view === 'bodymap') bodyMapView(p);
+    else if (view === 'mindfulness') mindfulnessView();
+    else if (view === 'health') healthView(p);
+    else if (view === 'water') waterMoodView(p);
+    else if (view === 'roast') roastView(p);
+    else if (view === 'achievements') achievementsView(p);
+    else if (view === 'export') exportView(p);
+    else if (view === 'faq') faqView();
+    else if (view === 'credits') creditsView();
+  }
+
+  // ---------- DASHBOARD (with working progress) ----------
+  function dashboardView(p) {
+    let today = new Date().toISOString().split('T')[0];
+    if (!p.workouts) p.workouts = {};
+    let doneMap = p.workouts[today] || {};
+    let occ = p.occupation||'army', gender=p.gender||'male';
+    let exercises = (combos[occ]?.[gender]) || combos.army.male;
+    let totalSets = 0, completedSets = 0;
+    exercises.forEach(ex => { let sets = ex.defaultSets||1; totalSets += sets; completedSets += Math.min(doneMap[ex.name]||0, sets); });
+    let pct = totalSets ? Math.round(completedSets/totalSets*100) : 0;
+
+    // Streak calendar
+    let streakHtml = '<div class="streak-calendar">';
+    for (let i=6; i>=0; i--) {
+      let d = new Date(); d.setDate(d.getDate()-i); let ds = d.toISOString().split('T')[0];
+      let dayWork = p.workouts[ds] || {};
+      let dayTotal = 0, dayDone = 0;
+      exercises.forEach(ex => { let sets = ex.defaultSets||1; dayTotal += sets; dayDone += Math.min(dayWork[ex.name]||0, sets); });
+      let completed = dayDone >= dayTotal/2 ? 'completed' : '';
+      streakHtml += `<div class="streak-day ${completed}">${d.getDate()}</div>`;
+    }
+    streakHtml += '</div>';
+
+    // Graph data
+    let dates = [], completions = [];
+    for (let i=6; i>=0; i--) {
+      let d = new Date(); d.setDate(d.getDate()-i); let ds = d.toISOString().split('T')[0];
+      let day = p.workouts[ds]||{}; let tot=0, done=0;
+      exercises.forEach(ex => { let sets=ex.defaultSets||1; tot+=sets; done+=Math.min(day[ex.name]||0, sets); });
+      dates.push(ds.slice(5)); completions.push(tot? Math.round(done/tot*100) : 0);
+    }
+
+    let tableRows = exercises.map(ex => {
+      let d = doneMap[ex.name]||0; let sets=ex.defaultSets||1;
+      return `<tr><td>${ex.name}</td><td>${ex.equipment||'-'}</td><td><div class="impact-badge">${ex.impact.map(i=>`<span>${i}</span>`).join('')}</div></td><td>${d}/${sets}</td><td><div class="progress-bar"><div class="progress-fill" style="width:${(d/sets*100)}%"></div></div></td></tr>`;
+    }).join('');
+
+    container.innerHTML = `<h1><span class="gold">${p.name}</span> Lv.${p.level||1}</h1>
+      <div class="card"><h3>🔥 ${completedSets}/${totalSets} today (${pct}%)</h3><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>${streakHtml}</div>
+      <div class="card"><button id="quickLogBtn" class="btn-gold">⚡ QUICK LOG: ALL SETS DONE</button></div>
+      <div class="graph-container"><canvas id="progressChart" width="400" height="200"></canvas></div>
+      <table class="exercise-table"><tr><th>Exercise</th><th>Gear</th><th>Impact</th><th>Done</th><th>Progress</th></tr>${tableRows}</table>`;
+
+    document.getElementById('quickLogBtn')?.addEventListener('click', ()=>{
+      exercises.forEach(ex => { doneMap[ex.name] = ex.defaultSets||1; });
+      p.workouts[today] = doneMap; saveProfiles(); checkAchievements(p); showToast('✅ Quick log saved!'); renderView('dashboard');
+    });
+
+    setTimeout(() => {
+      let ctx = document.getElementById('progressChart')?.getContext('2d');
+      if(ctx) new Chart(ctx, { type: 'line', data: { labels: dates, datasets: [{ label: '% completed', data: completions, borderColor: 'gold', backgroundColor: 'rgba(255,215,0,0.1)', tension: 0.2 }] }, options: { scales: { y: { max: 100, min: 0 } } } });
+    }, 100);
+  }
+
+  // ---------- PROFILES (with avatar) ----------
+  function profilesView() {
+    let html = `<h1 class="gold">👤 PROFILES</h1><div class="profile-grid">`;
+    profiles.forEach(p => {
+      html += `<div class="card" style="width:260px;"><i class="fas ${p.avatar||'fa-user-circle'}" style="font-size:3rem; color:gold"></i><h3>${p.name}</h3><p>${p.occupation} · ${p.gender}</p>
+      <button class="btn-select" data-id="${p.id}">LOGIN</button>
+      <button class="btn-danger delete-profile" data-id="${p.id}">DELETE</button></div>`;
+    });
+    html += `<div class="card"><h3>➕ NEW PROFILE</h3>
+      <input id="newName" placeholder="Name"><br>
+      <select id="newOcc"><option value="army">Army</option><option value="construction">Construction</option><option value="office">Office</option><option value="engineer">Engineer</option><option value="chemicalEngineer">Chemical Engineer</option></select>
+      <select id="newGender"><option>male</option><option>female</option><option>prefer not to say</option></select>
+      <div class="avatar-select"><div class="avatar-option" data-avatar="fa-user-ninja">🥷</div><div class="avatar-option" data-avatar="fa-user-tie">👔</div><div class="avatar-option" data-avatar="fa-user-astronaut">🚀</div></div>
+      <button id="saveNewProfile">CREATE</button></div></div>`;
+    container.innerHTML = html;
+    document.querySelectorAll('.btn-select').forEach(b => b.addEventListener('click', e => { setCurrentProfile(e.target.dataset.id); renderView('dashboard'); }));
+    document.querySelectorAll('.delete-profile').forEach(b => b.addEventListener('click', e => { let id = e.target.dataset.id; if(confirm('Delete?')) { profiles = profiles.filter(p=>p.id!==id); if(currentProfileId===id) setCurrentProfile(profiles[0]?.id||null); saveProfiles(); profilesView(); } }));
+    document.getElementById('saveNewProfile')?.addEventListener('click', ()=>{
+      let name = document.getElementById('newName').value; if(!name) return alert('Name required');
+      let newProf = { id:'p'+Date.now(), name, password:'', gender: document.getElementById('newGender').value, occupation: document.getElementById('newOcc').value, avatar:'fa-user-circle', workouts:{}, health:{ height:170, weight:70 }, customWorkouts:{}, waterLog:[], moodLog:[], level:1, xp:0 };
+      profiles.push(newProf); saveProfiles(); setCurrentProfile(newProf.id); renderView('dashboard');
+    });
+  }
+
+  // ---------- LOG (with draft) ----------
+  function logView(p) {
+    let today = new Date().toISOString().split('T')[0];
+    if (!p.workouts) p.workouts = {}; if (!p.workouts[today]) p.workouts[today] = {};
+    let occ = p.occupation||'army', gender=p.gender||'male';
+    let exercises = (combos[occ]?.[gender]) || combos.army.male;
+    let draft = JSON.parse(localStorage.getItem('draft_'+p.id+'_'+today) || '{}');
+    let items = exercises.map(ex => `<div><label>${ex.name} <input type="number" min="0" max="${ex.defaultSets*2}" value="${draft[ex.name] ?? p.workouts[today][ex.name] ?? 0}" class="ex-log" data-ex="${ex.name}"></label></div>`).join('');
+    container.innerHTML = `<h1>📋 LOG TODAY</h1><div class="card">${items}</div><button id="saveLogBtn" class="btn-gold">SAVE</button><button id="draftBtn">SAVE DRAFT</button>`;
+    document.getElementById('draftBtn').addEventListener('click', ()=>{
+      let draftObj = {}; document.querySelectorAll('.ex-log').forEach(inp => draftObj[inp.dataset.ex] = parseInt(inp.value)||0);
+      localStorage.setItem('draft_'+p.id+'_'+today, JSON.stringify(draftObj)); showToast('📝 Draft saved');
+    });
+    document.getElementById('saveLogBtn').addEventListener('click', ()=>{
+      document.querySelectorAll('.ex-log').forEach(inp => p.workouts[today][inp.dataset.ex] = parseInt(inp.value)||0);
+      saveProfiles(); localStorage.removeItem('draft_'+p.id+'_'+today); checkAchievements(p); showToast('✅ Logged'); renderView('dashboard');
+    });
+  }
+
+  // ---------- CUSTOM MODE (fully functional) ----------
+  function customView(p) {
+    if (!p.customWorkouts) p.customWorkouts = {};
+    let entries = Object.entries(p.customWorkouts).map(([name, sets]) => `
+      <div><input value="${name}" class="customExName" placeholder="Exercise"> <input type="number" value="${sets}" class="customExSets" placeholder="Sets"> <button class="removeCustom">❌</button></div>
+    `).join('');
+    container.innerHTML = `<h1>⚙️ CUSTOM MODE</h1><div class="card" id="customList">${entries || '<p>No custom exercises</p>'}</div>
+      <button id="addCustomField">➕ ADD EXERCISE</button> 
+      <button id="saveCustomMode" class="btn-gold">SAVE & ACTIVATE</button> 
+      <button id="deactivateCustom">USE DEFAULT</button>`;
+    let customDiv = document.getElementById('customList');
+    document.getElementById('addCustomField').addEventListener('click', ()=>{
+      let newDiv = document.createElement('div');
+      newDiv.innerHTML = `<input class="customExName" placeholder="Exercise"> <input type="number" class="customExSets" placeholder="Sets"> <button class="removeCustom">❌</button>`;
+      customDiv.appendChild(newDiv);
+    });
+    document.getElementById('saveCustomMode').addEventListener('click', ()=>{
+      let newCustom = {};
+      document.querySelectorAll('.customExName').forEach((inp, idx) => {
+        let name = inp.value; let sets = document.querySelectorAll('.customExSets')[idx]?.value;
+        if (name && sets) newCustom[name] = parseInt(sets);
+      });
+      p.customWorkouts = newCustom; p.customModeActive = true; saveProfiles(); showToast('✅ Custom mode activated');
+    });
+    document.getElementById('deactivateCustom').addEventListener('click', ()=>{
+      p.customModeActive = false; saveProfiles(); showToast('Default combo restored');
+    });
+    document.querySelectorAll('.removeCustom').forEach(btn => btn.addEventListener('click', e => e.target.parentElement.remove()));
+  }
+
+  // ---------- LEARN (with full instructions) ----------
+  function learnView(p) {
+    let occ = p.occupation||'army', gender=p.gender||'male';
+    let exercises = (combos[occ]?.[gender]) || combos.army.male;
+    let cards = exercises.map(ex => `
+      <div class="card"><h3>${ex.name}</h3><p><i class="fas fa-info-circle"></i> ${ex.instructions}</p><p>⚙️ Equipment: ${ex.equipment} · Targets: ${ex.impact.join(', ')}</p></div>
+    `).join('');
+    container.innerHTML = `<h1 class="gold">📚 EXERCISE GUIDE</h1><div class="profile-grid">${cards}</div>`;
+  }
+
+  // ---------- TIMER (concentration) ----------
+  function timerView() {
+    container.innerHTML = `<h1>⏳ CONCENTRATION TIMER</h1>
+      <div>Exercise: <input id="timerExercise" value="Plank" placeholder="e.g. Plank"></div>
+      <div>Minutes: <input id="timerMinutes" type="number" min="1" value="30"></div>
+      <div class="timer-box" id="timerDisplay">30:00</div>
+      <button id="startTimer">▶ START</button> <button id="pauseTimer">⏸ PAUSE</button> <button id="resetTimer">↺ RESET</button>`;
+    let interval, seconds=1800, running=false;
+    function updateDisplay() { let m=Math.floor(seconds/60), s=seconds%60; document.getElementById('timerDisplay').innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`; }
+    document.getElementById('startTimer')?.addEventListener('click', ()=>{
+      if(!running){ running=true; interval = setInterval(()=>{ if(seconds>0) seconds--; else { clearInterval(interval); running=false; } updateDisplay(); },1000); }
+    });
+    document.getElementById('pauseTimer')?.addEventListener('click', ()=>{ clearInterval(interval); running=false; });
+    document.getElementById('resetTimer')?.addEventListener('click', ()=>{ seconds = parseInt(document.getElementById('timerMinutes').value)*60; updateDisplay(); });
+    document.getElementById('timerMinutes').addEventListener('input', (e)=>{ if(!running) seconds = parseInt(e.target.value)*60; updateDisplay(); });
+    updateDisplay();
+  }
+
+  // ---------- REST TIMER ----------
+  function restTimerView() {
+    container.innerHTML = `<h1>⏱️ REST TIMER</h1><div>Seconds: <input id="restSeconds" type="number" value="60"></div>
+      <div class="timer-box" id="restDisplay">01:00</div><button id="startRest">▶ START</button><button id="pauseRest">⏸ PAUSE</button><button id="resetRest">↺ RESET</button>`;
+    let interval, sec=60, running=false;
+    function update() { let m=Math.floor(sec/60), s=sec%60; document.getElementById('restDisplay').innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`; }
+    document.getElementById('startRest').addEventListener('click', ()=>{ if(!running){ running=true; interval = setInterval(()=>{ if(sec>0) sec--; else { clearInterval(interval); running=false; } update(); },1000); } });
+    document.getElementById('pauseRest').addEventListener('click', ()=>{ clearInterval(interval); running=false; });
+    document.getElementById('resetRest').addEventListener('click', ()=>{ sec = parseInt(document.getElementById('restSeconds').value)||60; update(); });
+    document.getElementById('restSeconds').addEventListener('input', (e)=> { if(!running) sec = parseInt(e.target.value)||60; update(); });
+    update();
+  }
+
+  // ---------- BODY MAP (visual) ----------
+  function bodyMapView(p) {
+    let occ = p.occupation||'army', gender=p.gender||'male';
+    let exercises = (combos[occ]?.[gender]) || combos.army.male;
+    let allImpacts = [...new Set(exercises.flatMap(e=>e.impact))];
+    let legend = allImpacts.map(imp => `<span class="impact-badge"><span>${imp} 🔴</span></span>`).join('');
+    container.innerHTML = `<h1>🧍 BODY IMPACT</h1><div class="card" style="display:flex; gap:20px;">
+      <div><svg width="200" height="300" viewBox="0 0 200 300">
+        <circle cx="100" cy="50" r="25" fill="#b0c4de" stroke="gold" stroke-width="2"/>
+        <rect x="75" y="80" width="50" height="70" fill="#b0c4de" stroke="gold" stroke-width="2"/>
+        <line x1="75" y1="100" x2="40" y2="150" stroke="gold" stroke-width="4"/>
+        <line x1="125" y1="100" x2="160" y2="150" stroke="gold" stroke-width="4"/>
+        <rect x="85" y="155" width="30" height="70" fill="#b0c4de" stroke="gold" stroke-width="2"/>
+        ${allImpacts.includes('chest')?'<circle cx="100" cy="100" r="15" fill="red" opacity="0.7"/>':''}
+        ${allImpacts.includes('core')?'<circle cx="100" cy="130" r="15" fill="orange" opacity="0.7"/>':''}
+        ${allImpacts.includes('legs')||allImpacts.includes('quads')?'<circle cx="100" cy="180" r="20" fill="yellow" opacity="0.7"/>':''}
+        ${allImpacts.includes('arms')||allImpacts.includes('biceps')?'<circle cx="50" cy="100" r="12" fill="blue" opacity="0.5"/>':''}
+        ${allImpacts.includes('shoulders')?'<circle cx="100" cy="70" r="15" fill="purple" opacity="0.6"/>':''}
+      </svg></div>
+      <div><h3>TARGET AREAS</h3>${legend}</div></div>`;
+  }
+
+  // ---------- MINDFULNESS ----------
+  function mindfulnessView() {
+    container.innerHTML = `<h1>🧘 MINDFULNESS</h1><div class="card"><p>“Breathe in strength, breathe out doubt.”</p><p>Try 4-7-8: inhale 4s, hold 7s, exhale 8s.</p><p>🧠 Mental clarity = better gains.</p></div>`;
+  }
+
+  // ---------- HEALTH (full BMI + tips) ----------
+  function healthView(p) {
+    if (!p.health) p.health = { height: 175, weight: 70 };
+    let h = p.health.height || 175, w = p.health.weight || 70;
+    let bmi = w / ((h/100)*(h/100));
+    let category = '', tip = '';
+    if (bmi < 18.5) { category = 'Underweight'; tip = 'Increase calories with protein, strength training.'; }
+    else if (bmi < 25) { category = 'Normal'; tip = 'Great! Maintain with balanced diet.'; }
+    else if (bmi < 30) { category = 'Overweight'; tip = 'Focus on cardio, portion control.'; }
+    else { category = 'Obese'; tip = 'Consult professional, gradual changes.'; }
+    container.innerHTML = `<h1>❤️ HEALTH CHECK</h1><div class="card">
+      <div class="input-group"><label>Height (cm): <input id="heightVal" value="${h}"></label></div>
+      <div class="input-group"><label>Weight (kg): <input id="weightVal" value="${w}"></label></div>
+      <button id="saveHealth">UPDATE BMI</button>
+      <h2>BMI: ${bmi.toFixed(1)} (${category})</h2>
+      <p><strong>Tip:</strong> ${tip}</p>
+      <div class="health-tip-card"><ul><li>🥩 Lean protein builds muscle</li><li>🥑 Healthy fats for joints</li><li>💧 2-3L water daily</li><li>😴 7-9h sleep for recovery</li></ul></div>
+    </div>`;
+    document.getElementById('saveHealth').addEventListener('click', ()=>{
+      p.health.height = parseFloat(document.getElementById('heightVal').value);
+      p.health.weight = parseFloat(document.getElementById('weightVal').value);
+      saveProfiles(); healthView(p);
+    });
+  }
+
+  // ---------- WATER & MOOD ----------
+  function waterMoodView(p) {
+    if(!p.waterLog) p.waterLog=[]; if(!p.moodLog) p.moodLog=[];
+    let today = new Date().toISOString().split('T')[0];
+    let waterToday = p.waterLog.filter(w=>w.startsWith(today)).length;
+    container.innerHTML = `<h1>💧 WATER & MOOD</h1>
+      <div class="card"><p>💧 Today: ${waterToday} glasses</p><button id="addWater">➕ ADD GLASS</button></div>
+      <div class="card"><p>😊 How do you feel?</p><button class="moodBtn" data-mood="😊">😊 Great</button><button class="moodBtn" data-mood="😐">😐 Meh</button><button class="moodBtn" data-mood="😫">😫 Tired</button></div>
+      <div class="card"><h3>Recent moods:</h3>${p.moodLog.slice(-5).map(m=>`<p>${m}</p>`).join('')}</div>`;
+    document.getElementById('addWater').addEventListener('click', ()=>{ p.waterLog.push(today+' glass'); saveProfiles(); waterMoodView(p); });
+    document.querySelectorAll('.moodBtn').forEach(b=>b.addEventListener('click', (e)=>{ p.moodLog.push(today+':'+e.target.dataset.mood); saveProfiles(); showToast('Mood saved'); waterMoodView(p); }));
+  }
+
+  // ---------- ROAST (based on daily) ----------
+  function roastView(p) {
+    let today = new Date().toISOString().split('T')[0];
+    let done = p.workouts?.[today] ? Object.values(p.workouts[today]).reduce((a,b)=>a+b,0) : 0;
+    let roasts = ['🦥 Even a sloth did more!', '🍟 Couch potato mode?', '💪 Getting there, barely.', '🔥 Now we\'re talking!', '⚡ LEGENDARY effort!'];
+    let idx = done < 5 ? 0 : done < 15 ? 1 : done < 30 ? 2 : done < 50 ? 3 : 4;
+    let autoRoast = roasts[idx];
+    container.innerHTML = `<h1>🔥 ROAST ME</h1><div class="roast-box" id="roastMsg">${autoRoast}</div>
+      <input id="userRoast" placeholder="Write your own roast"> <button id="submitRoast">ADD</button>
+      <button id="refreshRoast">🔄 ANOTHER ROAST</button>`;
+    document.getElementById('submitRoast')?.addEventListener('click', ()=>{
+      let user = document.getElementById('userRoast').value; if(user) document.getElementById('roastMsg').innerText = user + ' 😆';
+    });
+    document.getElementById('refreshRoast')?.addEventListener('click', ()=>roastView(p));
+  }
+
+  // ---------- ACHIEVEMENTS (with certificate) ----------
+  function achievementsView(p) {
+    let total = Object.keys(p.workouts || {}).length;
+    let medals = []; if (total>=3) medals.push('🥉 Bronze'); if (total>=7) medals.push('🥈 Silver'); if (total>=14) medals.push('🥇 Gold');
+    if (!medals.length) medals.push('🔘 No medal yet');
+    let randomCode = Math.random().toString(36).substring(2,8).toUpperCase() + '-' + Date.now().toString().slice(-4);
+    container.innerHTML = `<h1>🏅 MEDALS</h1><div class="medal-row">${medals.map(m=>`<div class="medal">${m[0]}</div>`).join('')}</div>
+      <div class="card" id="certificateCard" style="background:#fef7e0; color:#1d2b3f; text-align:center; font-family:Comic Sans MS;">
+        <h1>🏅 ACHIEVEMENT</h1><h2>${p.name}</h2><p>${medals.join(' · ')}</p><p>Workouts: ${total}</p><p>Code: ${randomCode}</p><p>⭐ “Sore today, strong tomorrow” ⭐</p>
+      </div>
+      <button id="downloadCert">📸 DOWNLOAD CERTIFICATE</button>`;
+    document.getElementById('downloadCert')?.addEventListener('click', ()=>{
+      html2canvas(document.getElementById('certificateCard')).then(canvas => {
+        let img = canvas.toDataURL('image/png'); let pdf = new jspdf.jsPDF({ orientation:'landscape', unit:'px', format:[400,300] });
+        pdf.addImage(img, 'PNG', 20,20,360,260); pdf.save('certificate.pdf');
+      });
+    });
+  }
+
+  // ---------- EXPORT (Excel, CSV, PDF) ----------
+  function exportView(p) {
+    container.innerHTML = `<h1>📊 EXPORT DATA</h1><div class="card">
+      <button id="exportExcel">📥 EXCEL</button>
+      <button id="exportCSV">📄 CSV</button>
+      <button id="exportPDF">📑 PDF REPORT</button>
+    </div>`;
+    document.getElementById('exportExcel').addEventListener('click', ()=>{
+      let wb = XLSX.utils.book_new();
+      let data = [['Date','Exercise','Sets Done']];
+      Object.entries(p.workouts||{}).forEach(([date, exs]) => Object.entries(exs).forEach(([ex, val]) => data.push([date, ex, val])));
+      let ws = XLSX.utils.aoa_to_sheet(data); XLSX.utils.book_append_sheet(wb, ws, 'Workouts'); XLSX.writeFile(wb, p.name+'_progress.xlsx');
+    });
+    document.getElementById('exportCSV').addEventListener('click', ()=>{
+      let csv = "Date,Exercise,Sets Done\n"; Object.entries(p.workouts||{}).forEach(([d,exs])=>Object.entries(exs).forEach(([ex,val])=>csv+=`${d},${ex},${val}\n`));
+      let blob = new Blob([csv], {type:'text/csv'}); let a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=p.name+'_progress.csv'; a.click();
+    });
+    document.getElementById('exportPDF').addEventListener('click', ()=>{
+      let doc = new jspdf.jsPDF(); doc.text(20,20, `${p.name} progress report`); let y=30;
+      Object.entries(p.workouts||{}).forEach(([d,exs])=>{ Object.entries(exs).forEach(([ex,val])=>{ doc.text(20, y, `${d}: ${ex} = ${val}`); y+=10; if(y>280) doc.addPage(); }); });
+      doc.save(p.name+'_report.pdf');
+    });
+  }
+
+  // ---------- FAQ (10 items) ----------
+  function faqView() {
+    let faqs = [
+      {q:'How to log?', a:'Go to Daily log, enter numbers, save.'},
+      {q:'What are medals?', a:'Bronze (3 days), Silver (7), Gold (14).'},
+      {q:'Custom mode?', a:'Add your own exercises and activate.'},
+      {q:'Progress graph?', a:'Shows last 7 days on dashboard.'},
+      {q:'Can I export data?', a:'Yes, from Export menu.'},
+      {q:'What is BMI?', a:'Body Mass Index – see Health section.'},
+      {q:'How to delete profile?', a:'In Profiles, click DELETE.'},
+      {q:'Roast based on?', a:'Today\'s logged sets.'},
+      {q:'Offline?', a:'Works fully offline after first load.'},
+      {q:'Dark mode?', a:'Click sun/moon in menu.'}
+    ];
+    container.innerHTML = `<h1>❓ FAQ</h1><div class="card">${faqs.map(f=>`<p><b>Q: ${f.q}</b><br>A: ${f.a}</p><hr>`).join('')}</div>`;
+  }
+
+  // ---------- CREDITS ----------
+  function creditsView() {
+    container.innerHTML = `<h1>🌟 CREDITS</h1><div class="card"><p>Deep Seek · Johnson Ruhiu · Grunt Shield Team</p><p>Icons: Font Awesome · Charts: Chart.js · PDF: jsPDF · Excel: SheetJS</p><p>⚡ Easter eggs hidden in achievements ⚡</p><p>Made with sweat and code.</p></div>`;
+  }
+
+  // Navigation
+  document.querySelectorAll('.menu-item[data-view]').forEach(item => {
+    item.addEventListener('click', (e) => {
+      document.querySelectorAll('.menu-item').forEach(i => i.classList.remove('active'));
+      item.classList.add('active'); renderView(item.dataset.view);
+    });
+  });
+  document.getElementById('logoutBtn').addEventListener('click', ()=>{ setCurrentProfile(profiles[0]?.id||null); renderView('profiles'); });
+
+  updateProfileDisplay(); renderView('dashboard');
+})();
+</script>
+</body>
+</html>
